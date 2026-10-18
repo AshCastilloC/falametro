@@ -1,0 +1,9 @@
+# Dependencias
+node_modules/
+
+# Variables de entorno (claves de Supabase y JWT)
+.env
+
+# Sistema
+.DS_Store
+Thumbs.db

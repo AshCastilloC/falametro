@@ -18,7 +18,7 @@
 -- Limpieza: permite volver a ejecutar el script desde cero
 DROP TABLE IF EXISTS order_tracking, order_statuses, payments, order_items, orders,
                      addresses, customers, products, sellers, categories, users,
-                     organizations CASCADE;
+                     roles, organizations CASCADE;
 DROP FUNCTION IF EXISTS set_modified() CASCADE;
 DROP FUNCTION IF EXISTS check_item_organization() CASCADE;
 
@@ -52,11 +52,28 @@ CREATE TABLE organizations (
 );
 
 -- ---------------------------------------------------------------------
--- 2. users : administradores de cada organización (dueños de created_id/modified_id)
+-- 2. roles : perfiles de acceso de los usuarios del panel (componente de
+--    autenticación). Catálogo GLOBAL: los mismos roles en todas las organizaciones.
+-- ---------------------------------------------------------------------
+CREATE TABLE roles (
+    id              INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code            VARCHAR(30)  NOT NULL UNIQUE,   -- ADMIN, CATALOG_MANAGER, ...
+    name            VARCHAR(60)  NOT NULL,
+    description     VARCHAR(255) NULL,
+    status          SMALLINT     NOT NULL DEFAULT 1,
+    created         TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    modified        TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    created_id      INT          NULL,             -- FK a users: se agrega luego de crear users
+    modified_id     INT          NULL
+);
+
+-- ---------------------------------------------------------------------
+-- 3. users : usuarios del panel de cada organización (dueños de created_id/modified_id)
 -- ---------------------------------------------------------------------
 CREATE TABLE users (
     id              INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     organization_id INT          NOT NULL,
+    role_id         INT          NOT NULL,          -- qué puede hacer en el panel
     username        VARCHAR(50)  NOT NULL UNIQUE,
     email           VARCHAR(100) NOT NULL UNIQUE,
     password_hash   VARCHAR(255) NOT NULL,
@@ -67,18 +84,22 @@ CREATE TABLE users (
     created_id      INT          NULL,
     modified_id     INT          NULL,
     CONSTRAINT fk_users_organization FOREIGN KEY (organization_id) REFERENCES organizations(id),
+    CONSTRAINT fk_users_role         FOREIGN KEY (role_id)         REFERENCES roles(id),
     CONSTRAINT fk_users_created  FOREIGN KEY (created_id)  REFERENCES users(id),
     CONSTRAINT fk_users_modified FOREIGN KEY (modified_id) REFERENCES users(id)
 );
 
--- organizations y users se referencian mutuamente (auditoría), por eso
--- las FK de auditoría de organizations se agregan después de crear users
+-- organizations/roles y users se referencian mutuamente (auditoría), por eso
+-- sus FK de auditoría se agregan después de crear users
 ALTER TABLE organizations
     ADD CONSTRAINT fk_organizations_created  FOREIGN KEY (created_id)  REFERENCES users(id),
     ADD CONSTRAINT fk_organizations_modified FOREIGN KEY (modified_id) REFERENCES users(id);
+ALTER TABLE roles
+    ADD CONSTRAINT fk_roles_created  FOREIGN KEY (created_id)  REFERENCES users(id),
+    ADD CONSTRAINT fk_roles_modified FOREIGN KEY (modified_id) REFERENCES users(id);
 
 -- ---------------------------------------------------------------------
--- 3. categories : categorías de productos (cada organización define las suyas)
+-- 4. categories : categorías de productos (cada organización define las suyas)
 -- ---------------------------------------------------------------------
 CREATE TABLE categories (
     id              INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -98,7 +119,7 @@ CREATE TABLE categories (
 );
 
 -- ---------------------------------------------------------------------
--- 4. sellers : vendedores del marketplace de cada organización
+-- 5. sellers : vendedores del marketplace de cada organización
 -- ---------------------------------------------------------------------
 CREATE TABLE sellers (
     id              INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -122,7 +143,7 @@ CREATE TABLE sellers (
 );
 
 -- ---------------------------------------------------------------------
--- 5. products : catálogo
+-- 6. products : catálogo
 -- ---------------------------------------------------------------------
 CREATE TABLE products (
     id              INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -154,7 +175,7 @@ CREATE TABLE products (
 );
 
 -- ---------------------------------------------------------------------
--- 6. customers : clientes que compran en cada organización
+-- 7. customers : clientes que compran en cada organización
 -- ---------------------------------------------------------------------
 CREATE TABLE customers (
     id              INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -179,7 +200,7 @@ CREATE TABLE customers (
 );
 
 -- ---------------------------------------------------------------------
--- 7. addresses : direcciones de envío (un cliente puede tener varias)
+-- 8. addresses : direcciones de envío (un cliente puede tener varias)
 --    Hereda la organización de su cliente
 -- ---------------------------------------------------------------------
 CREATE TABLE addresses (
@@ -204,7 +225,7 @@ CREATE TABLE addresses (
 );
 
 -- ---------------------------------------------------------------------
--- 8. orders : cabecera del pedido (antes PEDIDO)
+-- 9. orders : cabecera del pedido (antes PEDIDO)
 --    Hereda la organización de su cliente (customers -> addresses -> orders)
 -- ---------------------------------------------------------------------
 CREATE TABLE orders (
@@ -230,7 +251,7 @@ CREATE TABLE orders (
 );
 
 -- ---------------------------------------------------------------------
--- 9. order_items : productos dentro de cada pedido (antes PRODUCTO_PEDIDO)
+-- 10. order_items : productos dentro de cada pedido (antes PRODUCTO_PEDIDO)
 -- ---------------------------------------------------------------------
 CREATE TABLE order_items (
     id              INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -274,7 +295,7 @@ CREATE TRIGGER trg_items_same_organization
     FOR EACH ROW EXECUTE FUNCTION check_item_organization();
 
 -- ---------------------------------------------------------------------
--- 10. payments : pagos de cada pedido (un pedido puede tener intentos fallidos)
+-- 11. payments : pagos de cada pedido (un pedido puede tener intentos fallidos)
 -- ---------------------------------------------------------------------
 CREATE TABLE payments (
     id               INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -298,7 +319,7 @@ CREATE TABLE payments (
 );
 
 -- ---------------------------------------------------------------------
--- 11. order_statuses : catálogo GLOBAL de estados del pedido (antes FLUJO)
+-- 12. order_statuses : catálogo GLOBAL de estados del pedido (antes FLUJO)
 --     Compartido por todas las organizaciones: el flujo de un pedido es el mismo
 -- ---------------------------------------------------------------------
 CREATE TABLE order_statuses (
@@ -316,7 +337,7 @@ CREATE TABLE order_statuses (
 );
 
 -- ---------------------------------------------------------------------
--- 12. order_tracking : historial de estados de cada pedido (antes DETALLE_PEDIDO)
+-- 13. order_tracking : historial de estados de cada pedido (antes DETALLE_PEDIDO)
 -- ---------------------------------------------------------------------
 CREATE TABLE order_tracking (
     id              INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -339,6 +360,7 @@ CREATE TABLE order_tracking (
 -- Triggers: "modified" se actualiza solo en cada UPDATE
 -- ---------------------------------------------------------------------
 CREATE TRIGGER trg_organizations_modified BEFORE UPDATE ON organizations FOR EACH ROW EXECUTE FUNCTION set_modified();
+CREATE TRIGGER trg_roles_modified BEFORE UPDATE ON roles FOR EACH ROW EXECUTE FUNCTION set_modified();
 CREATE TRIGGER trg_users_modified BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION set_modified();
 CREATE TRIGGER trg_categories_modified BEFORE UPDATE ON categories FOR EACH ROW EXECUTE FUNCTION set_modified();
 CREATE TRIGGER trg_sellers_modified BEFORE UPDATE ON sellers FOR EACH ROW EXECUTE FUNCTION set_modified();
@@ -357,6 +379,7 @@ CREATE TRIGGER trg_order_tracking_modified BEFORE UPDATE ON order_tracking FOR E
 -- el backend se conecta con la service_role key o la cadena de conexión.
 -- ---------------------------------------------------------------------
 ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE roles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sellers ENABLE ROW LEVEL SECURITY;
@@ -389,16 +412,24 @@ INSERT INTO organizations (name, ruc, slug, email, phone, logo_url) VALUES
 ('Electro Misti S.A.C.',    '20633344455', 'electro-misti', 'ventas@electromisti.pe',    '+5154203030',  'img/orgs/electro-misti.png'),
 ('Moda Chachani S.R.L.',    '20644455566', 'moda-chachani', 'info@modachachani.pe',      '+5154204040',  'img/orgs/moda-chachani.png');
 
-INSERT INTO users (organization_id, username, email, password_hash, full_name, created_id, modified_id) VALUES
-(1, 'admin',    'admin@falametro.pe',     '$2b$10$q6cH0bS7Ue5mQ5yS3n0JZu0tGJb7aQe1m8Z4kT2y9Wv5xR3pL1dEa', 'Administrador General', NULL, NULL),
-(1, 'jramirez', 'jramirez@falametro.pe',  '$2b$10$q6cH0bS7Ue5mQ5yS3n0JZu0tGJb7aQe1m8Z4kT2y9Wv5xR3pL1dEa', 'Jorge Ramírez',         1, 1),
-(1, 'mtorres',  'mtorres@falametro.pe',   '$2b$10$q6cH0bS7Ue5mQ5yS3n0JZu0tGJb7aQe1m8Z4kT2y9Wv5xR3pL1dEa', 'María Torres',          1, 1),
-(2, 'lquispe',  'lquispe@andesmarket.pe', '$2b$10$q6cH0bS7Ue5mQ5yS3n0JZu0tGJb7aQe1m8Z4kT2y9Wv5xR3pL1dEa', 'Luis Quispe',           1, 1),
-(3, 'aflores',  'aflores@casasur.pe',     '$2b$10$q6cH0bS7Ue5mQ5yS3n0JZu0tGJb7aQe1m8Z4kT2y9Wv5xR3pL1dEa', 'Ana Flores',            1, 1);
+INSERT INTO roles (code, name, description) VALUES
+('ADMIN',            'Administrador',         'Acceso total al panel de su organización'),
+('CATALOG_MANAGER',  'Gestor de catálogo',    'Administra categorías, vendedores y productos'),
+('ORDER_MANAGER',    'Gestor de pedidos',     'Gestiona pedidos y sus estados'),
+('CUSTOMER_SUPPORT', 'Atención al cliente',   'Consulta clientes y pedidos (solo lectura)'),
+('AUDITOR',          'Auditor',               'Consulta toda la información (solo lectura)');
 
--- el admin se registra a sí mismo y registra las organizaciones
+INSERT INTO users (organization_id, role_id, username, email, password_hash, full_name, created_id, modified_id) VALUES
+(1, 1, 'admin',    'admin@falametro.pe',     '$2b$10$q6cH0bS7Ue5mQ5yS3n0JZu0tGJb7aQe1m8Z4kT2y9Wv5xR3pL1dEa', 'Administrador General', NULL, NULL),
+(1, 2, 'jramirez', 'jramirez@falametro.pe',  '$2b$10$q6cH0bS7Ue5mQ5yS3n0JZu0tGJb7aQe1m8Z4kT2y9Wv5xR3pL1dEa', 'Jorge Ramírez',         1, 1),
+(1, 3, 'mtorres',  'mtorres@falametro.pe',   '$2b$10$q6cH0bS7Ue5mQ5yS3n0JZu0tGJb7aQe1m8Z4kT2y9Wv5xR3pL1dEa', 'María Torres',          1, 1),
+(2, 1, 'lquispe',  'lquispe@andesmarket.pe', '$2b$10$q6cH0bS7Ue5mQ5yS3n0JZu0tGJb7aQe1m8Z4kT2y9Wv5xR3pL1dEa', 'Luis Quispe',           1, 1),
+(3, 1, 'aflores',  'aflores@casasur.pe',     '$2b$10$q6cH0bS7Ue5mQ5yS3n0JZu0tGJb7aQe1m8Z4kT2y9Wv5xR3pL1dEa', 'Ana Flores',            1, 1);
+
+-- el admin se registra a sí mismo y registra las organizaciones y roles
 UPDATE users SET created_id = 1, modified_id = 1 WHERE id = 1;
 UPDATE organizations SET created_id = 1, modified_id = 1;
+UPDATE roles         SET created_id = 1, modified_id = 1;
 
 -- Organización 1 (Falametro) tiene casi todos los datos; la 2 (Andes Market)
 -- tiene su propia categoría, vendedor, producto, cliente y pedido, para
