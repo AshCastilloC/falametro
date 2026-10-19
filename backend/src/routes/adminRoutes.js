@@ -7,10 +7,11 @@ const express = require('express');
 const h = require('../utils/asyncHandler');
 const { authorize, ROLES } = require('../middlewares/auth');
 const catalog = require('../controllers/catalogController');
+const customers = require('../controllers/customerController');
 
 const router = express.Router({ mergeParams: true });
 
-const { ADMIN, CATALOG_MANAGER } = ROLES;
+const { ADMIN, CATALOG_MANAGER, ORDER_MANAGER, CUSTOMER_SUPPORT, AUDITOR } = ROLES;
 const ALL_ROLES = Object.values(ROLES);
 
 /**
@@ -29,5 +30,8 @@ function crudRoutes(path, controller, writeRoles) {
 crudRoutes('/categories', catalog.categories, [ADMIN, CATALOG_MANAGER]);
 crudRoutes('/sellers', catalog.sellers, [ADMIN, CATALOG_MANAGER]);
 crudRoutes('/products', catalog.products, [ADMIN, CATALOG_MANAGER]);
+
+// Clientes (solo lectura)
+router.get('/customers', authorize(ADMIN, ORDER_MANAGER, CUSTOMER_SUPPORT, AUDITOR), h(customers.adminList));
 
 module.exports = router;
