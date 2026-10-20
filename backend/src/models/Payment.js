@@ -1,11 +1,7 @@
-/** Modelo: addresses */
+/** Modelo: payments (lo que envía el cliente al pagar; el monto lo pone el servidor) */
 const { defineModel } = require('./defineModel');
 
-module.exports = defineModel('dirección', {
-  label: { type: 'string', required: true, max: 50 },
-  street: { type: 'string', required: true, max: 200 },
-  district: { type: 'string', required: true, max: 80 },
-  city: { type: 'string', required: true, max: 80 },
-  reference: { type: 'string', max: 255 },
-  is_default: { type: 'boolean' },
+module.exports = defineModel('pago', {
+  method: { type: 'enum', required: true, values: ['CARD', 'YAPE', 'PLIN', 'TRANSFER'] },
+  simulate_reject: { type: 'boolean' },
 });
