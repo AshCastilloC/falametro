@@ -8,6 +8,7 @@ const h = require('../utils/asyncHandler');
 const { authorize, ROLES } = require('../middlewares/auth');
 const catalog = require('../controllers/catalogController');
 const customers = require('../controllers/customerController');
+const orders = require('../controllers/orderController');
 
 const router = express.Router({ mergeParams: true });
 
@@ -33,5 +34,11 @@ crudRoutes('/products', catalog.products, [ADMIN, CATALOG_MANAGER]);
 
 // Clientes (solo lectura)
 router.get('/customers', authorize(ADMIN, ORDER_MANAGER, CUSTOMER_SUPPORT, AUDITOR), h(customers.adminList));
+
+// Pedidos
+const ORDER_READERS = [ADMIN, ORDER_MANAGER, CUSTOMER_SUPPORT, AUDITOR];
+router.get('/orders', authorize(...ORDER_READERS), h(orders.adminList));
+router.get('/orders/:id', authorize(...ORDER_READERS), h(orders.adminDetail));
+router.post('/orders/:id/status', authorize(ADMIN, ORDER_MANAGER), h(orders.changeStatus));
 
 module.exports = router;
