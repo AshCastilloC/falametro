@@ -1,0 +1,267 @@
+###############################################################################
+#  FALAMETRO API - Peticiones HTTP de prueba
+#  Abrir en VS Code con la extensión "REST Client" (Huachao Mao) y hacer
+#  clic en "Send Request" sobre cada petición. Se ejecutan en orden: los
+#  logins guardan el token y las siguientes peticiones lo reutilizan.
+#
+#  Cada respuesta muestra el protocolo HTTP completo: línea de estado
+#  (HTTP/1.1 200 OK), cabeceras (Content-Type, Content-Length...) y cuerpo.
+###############################################################################
+
+@baseUrl = http://localhost:3000/api
+@org = falametro
+
+### 1. Comprobar que la API responde (GET -> 200 OK)
+GET {{baseUrl}}/health
+
+### 2. Organizaciones registradas
+GET {{baseUrl}}/organizations
+
+### 3. Info de la tienda Falametro
+GET {{baseUrl}}/orgs/{{org}}
+
+### 4. Catálogo público: categorías
+GET {{baseUrl}}/orgs/{{org}}/categories
+
+### 5. Catálogo público: productos (filtros opcionales por query string)
+GET {{baseUrl}}/orgs/{{org}}/products?search=laptop
+
+### 6. Multi-organización: Andes Market solo ve SUS productos
+GET {{baseUrl}}/orgs/andes-market/products
+
+### 7. Error 404: organización que no existe
+GET {{baseUrl}}/orgs/no-existe/products
+
+###############################################################################
+#  CLIENTE
+###############################################################################
+
+### 8. Login de cliente (POST con cuerpo JSON -> 200 + token)
+# @name customerLogin
+POST {{baseUrl}}/orgs/{{org}}/customers/login
+Content-Type: application/json
+
+{
+  "email": "carlos.mendoza@gmail.com",
+  "password": "Cliente12345"
+}
+
+### 9. Error 401: contraseña incorrecta
+POST {{baseUrl}}/orgs/{{org}}/customers/login
+Content-Type: application/json
+
+{
+  "email": "carlos.mendoza@gmail.com",
+  "password": "mala"
+}
+
+### 10. Mi perfil (cabecera Authorization: Bearer <token>)
+GET {{baseUrl}}/orgs/{{org}}/me
+Authorization: Bearer {{customerLogin.response.body.token}}
+
+### 11. Error 401: sin token
+GET {{baseUrl}}/orgs/{{org}}/me
+
+### 12. Mis direcciones
+GET {{baseUrl}}/orgs/{{org}}/me/addresses
+Authorization: Bearer {{customerLogin.response.body.token}}
+
+### 13. Comprar: crear pedido (201 Created). El precio lo pone el servidor.
+# @name newOrder
+POST {{baseUrl}}/orgs/{{org}}/me/orders
+Authorization: Bearer {{customerLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "address_id": 1,
+  "items": [
+    { "product_id": 2, "quantity": 1 },
+    { "product_id": 5, "quantity": 1 }
+  ]
+}
+
+### 14. Error 400: producto de OTRA organización (zapatillas de Andes Market)
+POST {{baseUrl}}/orgs/{{org}}/me/orders
+Authorization: Bearer {{customerLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "address_id": 1,
+  "items": [{ "product_id": 4, "quantity": 1 }]
+}
+
+### 15. Pago rechazado (simulado): el pedido sigue PENDING
+POST {{baseUrl}}/orgs/{{org}}/me/orders/{{newOrder.response.body.id}}/payments
+Authorization: Bearer {{customerLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "method": "CARD",
+  "simulate_reject": true
+}
+
+### 16. Pago aprobado: el pedido pasa a PAID
+POST {{baseUrl}}/orgs/{{org}}/me/orders/{{newOrder.response.body.id}}/payments
+Authorization: Bearer {{customerLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "method": "YAPE"
+}
+
+### 17. Mis pedidos
+GET {{baseUrl}}/orgs/{{org}}/me/orders
+Authorization: Bearer {{customerLogin.response.body.token}}
+
+###############################################################################
+#  ADMINISTRADOR
+###############################################################################
+
+### 18. Login de usuario del panel (rol ADMIN)
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@falametro.pe",
+  "password": "Admin12345"
+}
+
+### 19. Crear categoría (POST -> 201 Created)
+# @name newCategory
+POST {{baseUrl}}/orgs/{{org}}/admin/categories
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "name": "Juguetes",
+  "description": "Juguetes y juegos de mesa"
+}
+
+### 20. Error 409: categoría duplicada en la misma organización
+POST {{baseUrl}}/orgs/{{org}}/admin/categories
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "name": "Juguetes"
+}
+
+### 21. Editar categoría (PUT -> 200 OK)
+PUT {{baseUrl}}/orgs/{{org}}/admin/categories/{{newCategory.response.body.id}}
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "description": "Juguetes, peluches y juegos de mesa"
+}
+
+### 22. Borrado lógico (DELETE -> 204 No Content; queda con status = 0)
+DELETE {{baseUrl}}/orgs/{{org}}/admin/categories/{{newCategory.response.body.id}}
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### 23. Crear producto
+POST {{baseUrl}}/orgs/{{org}}/admin/products
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "category_id": 1,
+  "seller_id": 1,
+  "name": "Audífonos Bluetooth WH-1000",
+  "brand": "Sony",
+  "price": 899.90,
+  "stock": 20,
+  "description": "Audífonos inalámbricos con cancelación de ruido."
+}
+
+### 24. Todos los pedidos de la organización
+GET {{baseUrl}}/orgs/{{org}}/admin/orders
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### 25. Enviar el pedido (PAID -> SHIPPED)
+POST {{baseUrl}}/orgs/{{org}}/admin/orders/{{newOrder.response.body.id}}/status
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "code": "SHIPPED",
+  "notes": "Despachado con Olva Courier"
+}
+
+### 26. Error 409: transición no permitida (SHIPPED -> PAID)
+POST {{baseUrl}}/orgs/{{org}}/admin/orders/{{newOrder.response.body.id}}/status
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "code": "PAID"
+}
+
+### 27. Detalle completo del pedido (ítems, pagos e historial de estados)
+GET {{baseUrl}}/orgs/{{org}}/admin/orders/{{newOrder.response.body.id}}
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+### 28. Error 403: el admin de Falametro intenta entrar al panel de Andes Market
+GET {{baseUrl}}/orgs/andes-market/admin/orders
+Authorization: Bearer {{adminLogin.response.body.token}}
+
+###############################################################################
+#  ROLES Y VALIDACIONES DE MODELO
+###############################################################################
+
+### 29. Login con rol CATALOG_MANAGER
+# @name catalogLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "jramirez@falametro.pe",
+  "password": "Admin12345"
+}
+
+### 30. Error 403: el gestor de catálogo no puede cambiar estados de pedidos
+POST {{baseUrl}}/orgs/{{org}}/admin/orders/3/status
+Authorization: Bearer {{catalogLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "code": "SHIPPED"
+}
+
+### 31. Error 400 del modelo Product: muestra el error de cada campo
+POST {{baseUrl}}/orgs/{{org}}/admin/products
+Authorization: Bearer {{adminLogin.response.body.token}}
+Content-Type: application/json
+
+{
+  "name": "",
+  "brand": "Genérica",
+  "price": -10,
+  "stock": 2.5
+}
+
+### 32. Error 400 del modelo Customer: DNI, correo y contraseña inválidos
+POST {{baseUrl}}/orgs/{{org}}/customers/register
+Content-Type: application/json
+
+{
+  "first_name": "Ana",
+  "last_name": "Ríos",
+  "document_number": "123",
+  "email": "no-es-correo",
+  "password": "123"
+}
+
+### 33. Registro de cliente correcto (201 Created)
+POST {{baseUrl}}/orgs/{{org}}/customers/register
+Content-Type: application/json
+
+{
+  "first_name": "Ana",
+  "last_name": "Ríos Vega",
+  "document_number": "74125896",
+  "phone": "+51911222333",
+  "email": "ana.rios@gmail.com",
+  "password": "MiClave2026"
+}
