@@ -116,10 +116,13 @@ async function getDetail(organizationId, orderId, customerId) {
   );
   const address = unwrap(await supabase.from('addresses').select('*').eq('id', order.address_id).single());
   const tracking = await getTracking(orderId);
+  const currentStatus = tracking.length ? tracking[tracking.length - 1].code : null;
 
   return {
     ...order,
-    current_status: tracking.length ? tracking[tracking.length - 1].code : null,
+    current_status: currentStatus,
+    // Pedido cancelado que ya estaba pagado: monto que se le devuelve al cliente
+    refund: currentStatus === 'CANCELLED' ? getRefund(payments) : null,
     address,
     items: items.map((i) => ({
       ...i,
@@ -259,8 +262,42 @@ async function changeStatus(organizationId, orderId, newCode, notes, auth) {
   if (!allowed.includes(newCode)) {
     throw new HttpError(409, `No se puede pasar de ${current} a ${newCode}. Permitidos: ${allowed.join(', ') || 'ninguno'}`);
   }
-  await addTracking(orderId, newCode, notes || null, auth);
+  let finalNotes = notes || null;
+  if (newCode === 'CANCELLED') {
+    // Si el cliente ya pagó, se le devuelve el dinero por el mismo medio de pago
+    const payments = unwrap(
+      await supabase.from('payments').select('method, amount, result').eq('order_id', orderId).eq('status', 1)
+    );
+    const refund = getRefund(payments);
+    if (refund) {
+      const refundNote = `Se devolverán S/ ${refund.amount.toFixed(2)} al cliente por ${refund.methods.join(', ')}`;
+      finalNotes = notes ? `${refundNote}. ${notes}` : refundNote;
+    }
+    await restoreStock(orderId);
+  }
+  await addTracking(orderId, newCode, finalNotes, auth);
   return getDetail(organizationId, orderId);
+}
+
+/**
+ * Devolución de un pedido cancelado = suma de sus pagos APROBADOS.
+ * No se guarda en otra tabla: se calcula a partir de payments (sin pago aprobado no hay nada que devolver).
+ * Es simulada, igual que el pago.
+ */
+function getRefund(payments) {
+  const approved = payments.filter((p) => p.result === 'APPROVED');
+  if (approved.length === 0) return null;
+  const cents = approved.reduce((sum, p) => sum + toCents(p.amount), 0);
+  return { amount: fromCents(cents), methods: [...new Set(approved.map((p) => p.method))], status: 'IN_PROCESS' };
+}
+
+/** Al cancelar un pedido, sus productos vuelven al stock. */
+async function restoreStock(orderId) {
+  const items = unwrap(await supabase.from('order_items').select('product_id, quantity').eq('order_id', orderId));
+  for (const item of items) {
+    const product = unwrap(await supabase.from('products').select('id, stock').eq('id', item.product_id).single());
+    unwrap(await supabase.from('products').update({ stock: product.stock + item.quantity }).eq('id', product.id));
+  }
 }
 
 /**

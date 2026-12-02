@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Falametro - Tienda</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%231f7a4d'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>F</text></svg>">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="logo" href="#/" id="store-name">Falametro</a>
+      <form class="search" id="search-form" role="search">
+        <input type="search" name="q" placeholder="Buscar productos..." aria-label="Buscar productos">
+        <button type="submit">Buscar</button>
+      </form>
+      <nav>
+        <select id="org-select" aria-label="Elegir tienda" title="Elegir tienda"></select>
+        <span id="session-links"></span>
+        <a href="#/carrito">🛒 Carrito <span class="badge" id="cart-count">0</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="app"><div class="loading">Cargando...</div></main>
+
+  <footer>
+    Falametro · E-commerce multi-organización · Proyecto de Ingeniería Web - Universidad La Salle
+    · <a href="admin.html">Panel de administración</a>
+  </footer>
+
+  <script src="js/common.js"></script>
+  <script src="js/tienda.js"></script>
+</body>
+</html>

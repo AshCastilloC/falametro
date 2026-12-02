@@ -19,7 +19,7 @@ async function loginAdmin(email, password) {
   const user = unwrap(
     await supabase
       .from('users')
-      .select('id, organization_id, role_id, username, email, full_name, password_hash, organizations(slug, name), roles(code, name)')
+      .select('id, organization_id, role_id, username, email, full_name, password_hash, organizations!fk_users_organization(slug, name), roles!fk_users_role(code, name)')
       .eq('email', email)
       .eq('status', 1)
       .maybeSingle()
