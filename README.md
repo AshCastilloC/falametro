@@ -433,13 +433,7 @@ Cada integrante trabajó en su propia rama. Estos son los commits importantes de
 | 9 | `23c4884` | Thxnysc | Anthony | Pedidos, pagos e historial de estados |
 | 10 | `5f42c5e` | Thxnysc | Anthony | Colección de peticiones HTTP y guía del backend |
 
-### Commits en `main`
 
-En `main` solo se hicieron commits para el README; el código llegó mediante un merge.
-
-| Commit | Autor | Descripción |
-|---|---|---|
-| `` |  |  |
 
 ---
 
@@ -447,32 +441,48 @@ En `main` solo se hicieron commits para el README; el código llegó mediante un
 
 ## 6. Capturas de la ejecución
 
+A continuación, se presentan las evidencias del funcionamiento del sistema FalaMetro, incluyendo la conexión con la base de datos, la ejecución del servidor, la autenticación de usuarios, el registro de pedidos y las validaciones de seguridad.
 
-**Tablas en Supabase**
+### 6.1. Tablas en Supabase
 
-![Tablas en Supabase](docs/capturas/supabase-tablas.png)
+Se muestra la estructura de las tablas implementadas en Supabase, utilizadas para almacenar y gestionar la información del sistema.
 
-**Servidor corriendo (`npm run dev`)**
+![Tablas en Supabase](img/tablassupabase.jpeg)
 
-![Servidor](docs/capturas/servidor.png)
+### 6.2. Servidor en ejecución (`npm run dev`)
 
-**Login de usuario (200 OK + token)**
+Evidencia del servidor backend ejecutándose mediante Node.js y Express, preparado para recibir solicitudes HTTP.
 
-![Login](docs/capturas/login.png)
+![Servidor en ejecución](img/servidorcorriendo.jpeg)
 
-**Creación de un pedido (201 Created)**
+### 6.3. Inicio de sesión (200 OK + token)
 
-![Pedido](docs/capturas/pedido.png)
+Se muestra una prueba de autenticación exitosa, donde el sistema responde con el código HTTP `200 OK` y genera un token para el usuario autenticado.
 
-**Validación del modelo (400 Bad Request)**
+![Inicio de sesión](img/logindeusuario.jpeg)
 
-![Validación](docs/capturas/validacion.png)
+### 6.4. Creación de un pedido (201 Created)
 
-**Permiso por rol (403 Forbidden)**
+Evidencia del registro exitoso de un pedido, donde la API responde con el código HTTP `201 Created`, confirmando la creación del recurso.
 
-![Rol](docs/capturas/rol-403.png)
+![Creación de pedido](img/creacionpedido.jpeg)
+
+### 6.5. Validación del modelo (400 Bad Request)
+
+Se presenta una prueba de validación de datos, en la que el sistema rechaza una solicitud incorrecta y devuelve el código HTTP `400 Bad Request`.
+
+![Validación del modelo](img/validacionmodelo.jpeg)
+
+### 6.6. Acceso no autorizado entre comercios (403 Forbidden)
+
+Se realiza una prueba de seguridad en la que el administrador de FalaMetro intenta acceder al panel de Andrés Market.
+
+El sistema rechaza la solicitud y responde con el código HTTP `403 Forbidden`, evidenciando el control de acceso y la protección de los recursos entre diferentes comercios.
+
+![Acceso denegado al panel de Andrés Market](img/accesoinvalido.jpeg)
 
 ---
+
 
 ## 7. Práctica: protocolo HTTP
 
@@ -494,6 +504,4 @@ Colección de 33 peticiones para probarlo con la extensión REST Client de VS Co
 
 ## 8. Video
 
-▶️ **[Ver el video en YouTube](linkkk)**
-
-<!-- Reemplazar XXXXXXXXXXX por el código del video -->
+▶️ **[Ver el video en YouTube](https://youtu.be/q_mi24OGxJU)**
