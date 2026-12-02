@@ -87,7 +87,7 @@ Falametro es una plataforma de comercio electrónico inspirada en Falabella. Es 
 
 ## 2. Modelo de datos 
 
-<img src="/../Alex/database/falametro_DER.png" alt="Modelo de datos de FalaMetro" width="800">
+<img src="database/falametro_DER.png" alt="Modelo de datos de FalaMetro" width="800">
 
 - 13 tablas en inglés con PK, FK y los campos de auditoría `status`, `created`, `modified`, `created_id` y `modified_id`.
 - Al menos 5 registros por tabla.
@@ -411,6 +411,11 @@ cp .env.example .env      # completar SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY y 
 npm run demo-passwords    # solo la primera vez
 npm run dev               # http://localhost:3000/api
 ```
+
+**Frontend** (HTML, CSS y JavaScript sin frameworks, en `backend/public/`; lo sirve el mismo Express):
+
+- Tienda: http://localhost:3000 — catálogo por organización, búsqueda y categorías, registro/login de clientes, carrito, direcciones, pedido, pago simulado y seguimiento.
+- Panel: http://localhost:3000/admin.html — login de usuarios del panel; CRUD de productos, categorías y vendedores (con reactivación), pedidos con cambio de estado y clientes. Cada sección respeta el rol del usuario.
 
 Endpoints, cuentas de prueba y detalle de la arquitectura en [`backend/README.md`](backend/README.md).
 
